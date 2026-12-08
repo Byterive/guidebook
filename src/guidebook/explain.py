@@ -1,7 +1,7 @@
 """Claude-written plain-language explanations through `claude -p`, cached on disk.
 
-Only scrubbed text is sent. Cache key = source_hash + audience + depth + page key + PROMPT_VERSION, so only changed
-sources cause a call. A cache hit never calls the model. --no-model skips the explainer altogether (pure deterministic pages)."""
+Only scrubbed text is sent. Cache key = hash of the whole normalised prompt (so reader, tone, depth, page, sources and
+facts all count) + source_hash + page key + model identity + PROMPT_VERSION + CACHE_SCHEMA, so only a real change causes a call. A cache hit never calls the model. --no-model skips the explainer altogether (pure deterministic pages)."""
 import hashlib
 import json
 import os
@@ -14,6 +14,7 @@ from pathlib import Path
 from .scrub import scrub
 
 PROMPT_VERSION = "1"
+CACHE_SCHEMA = "2"       # 2: key covers the full prompt and the model identity (entries from schema 1 are never read)
 MAX_CHARS = 2000
 
 PROMPT = """You write one short section of a plain-language guide to a project.
@@ -39,12 +40,23 @@ def defang(text):
     return "".join(p if i % 2 else p.replace("<", "&lt;") for i, p in enumerate(parts))
 
 
+def claude_identity(command=None) -> str:
+    """Who answers: the command line that runs the model (GUIDEBOOK_CLAUDE or `claude`). The model name Claude Code picks inside is not visible here."""
+    cmd = command or [w.strip('"') for w in shlex.split(os.environ.get("GUIDEBOOK_CLAUDE", "claude"), posix=False)]
+    return " ".join(cmd)
+
+
+def normalise(prompt: str) -> str:
+    return chr(10).join(ln.rstrip() for ln in prompt.replace(chr(13) + chr(10), chr(10)).strip().split(chr(10)))
+
+
 class ClaudeRunner:
     """Calls `claude -p` with the prompt on stdin. `command` overrides the program (env GUIDEBOOK_CLAUDE), e.g. a test stub."""
 
     def __init__(self, command=None, timeout=180):
         self.command = command or [w.strip('"') for w in shlex.split(os.environ.get("GUIDEBOOK_CLAUDE", "claude"), posix=False)]   # posix=False keeps Windows backslashes
         self.timeout = timeout
+        self.identity = claude_identity(self.command)
 
     def __call__(self, prompt: str) -> str:
         r = subprocess.run([*self.command, "-p"], input=prompt, capture_output=True, text=True, encoding="utf-8", timeout=self.timeout)
@@ -63,8 +75,17 @@ class Explainer:
     capped: list = field(default_factory=list)
     errors: list = field(default_factory=list)
 
-    def key(self, page, source_hash, spec) -> str:
-        raw = "|".join([source_hash, spec.audience, spec.depth, page, PROMPT_VERSION])
+    def prompt(self, page, facts_text, sources, spec) -> str:
+        clean_facts, _ = scrub(facts_text)
+        return PROMPT.format(reader=spec.reader or "a general reader", tone=spec.tone, depth=spec.depth, page=page,
+                             sources=", ".join(sources) or "none", facts=clean_facts)
+
+    def model_id(self) -> str:
+        return getattr(self.runner, "identity", None) or claude_identity()
+
+    def key(self, page, source_hash, spec, facts_text="", sources=()) -> str:
+        raw = "|".join([CACHE_SCHEMA, PROMPT_VERSION, self.model_id(), source_hash, spec.audience, spec.depth, page,
+                        hashlib.sha256(normalise(self.prompt(page, facts_text, sources, spec)).encode("utf-8")).hexdigest()])
         return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
     def _path(self, key):
@@ -72,7 +93,7 @@ class Explainer:
 
     def explain(self, page, facts_text, sources, source_hash, spec):
         """Return the cached or fresh explanation text, or None (no runner, cap reached, or the call failed)."""
-        key = self.key(page, source_hash, spec)
+        key = self.key(page, source_hash, spec, facts_text, sources)
         f = self._path(key)
         if f.is_file():
             try:
@@ -85,9 +106,7 @@ class Explainer:
         if self.calls >= self.max_calls:
             self.capped.append(f"{spec.name}/{page}")
             return None
-        clean_facts, _ = scrub(facts_text)
-        prompt = PROMPT.format(reader=spec.reader or "a general reader", tone=spec.tone, depth=spec.depth, page=page,
-                               sources=", ".join(sources) or "none", facts=clean_facts)
+        prompt = self.prompt(page, facts_text, sources, spec)
         self.calls += 1
         try:
             raw = self.runner(prompt)
@@ -102,5 +121,6 @@ class Explainer:
             return None
         Path(self.cache_dir).mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps({"page": page, "audience": spec.audience, "depth": spec.depth, "prompt_version": PROMPT_VERSION,
+                                 "cache_schema": CACHE_SCHEMA, "model": scrub(self.model_id())[0],
                                  "source_hash": source_hash, "text": text}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         return text

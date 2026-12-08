@@ -38,10 +38,12 @@ def cmd_facts(a) -> int:
 
 
 def cmd_pages(a) -> int:
+    a.dry_run = a.dry_run or a.preview
     root = Path(a.project).resolve()
     cfg = load_config(root)
     sources, store, _, _ = _facts(root, cfg, a.dry_run)
-    runner = None if a.no_model else ClaudeRunner()
+    plan_only = a.dry_run and not a.preview         # --dry-run is a plan: no model call (--preview may call it)
+    runner = None if a.no_model or plan_only else ClaudeRunner()
     ex = Explainer(root / ".guidebook" / "cache", runner, max_calls=a.max_calls)
     versions = [v for v in cfg.versions if not a.version or v.name == a.version]
     if a.version and not versions:
@@ -65,7 +67,9 @@ def cmd_pages(a) -> int:
         print(f"  model error: {e}", file=sys.stderr)
     if ex.capped:
         print(f"  call cap {a.max_calls} reached; not explained: {', '.join(ex.capped)}")
-    if a.dry_run:
+    if a.preview:
+        print("preview: nothing written except model answers saved in .guidebook/cache")
+    elif a.dry_run:
         print("dry run: no files written")
     else:
         state.record_pages(root, sources)
@@ -126,7 +130,7 @@ def cmd_init(a) -> int:
         return 0
     write_config(root, plan.brand, [p.name for p in plan.proposals])
     print("wrote .guidebook/guide.json and .guidebook/ignore")
-    ns = argparse.Namespace(project=str(root), version=None, no_model=not a.model, max_calls=a.max_calls, dry_run=False)
+    ns = argparse.Namespace(project=str(root), version=None, no_model=not a.model, max_calls=a.max_calls, dry_run=False, preview=False)
     cmd_pages(ns)
     return cmd_build(argparse.Namespace(project=str(root)))
 
@@ -144,11 +148,11 @@ def cmd_update(a) -> int:
     if _gate(a.project) < 0:
         return 0
     try:
-        rep = update(a.project, a.version, a.dry_run, a.no_model, a.max_calls)
+        rep = update(a.project, a.version, a.dry_run, a.no_model, a.max_calls, preview=a.preview)
     except ValueError as e:
         print(e, file=sys.stderr)
         return 2
-    verb = "would write" if a.dry_run else "wrote"
+    verb = "would write" if a.dry_run or a.preview else "wrote"
     for p in rep.written:
         print(f"  {verb:11} {p}")
     for p in rep.proposed:
@@ -165,8 +169,10 @@ def cmd_update(a) -> int:
         print(f"  model error: {e}", file=sys.stderr)
     if rep.capped:
         print(f"  call cap {a.max_calls} reached; not explained: {', '.join(rep.capped)}")
-    if a.dry_run:
-        print("dry run: nothing written")
+    if a.preview:
+        print("preview: nothing written except model answers saved in .guidebook/cache")
+    elif a.dry_run:
+        print("dry run: nothing written, no model call")
     return 0
 
 
@@ -210,7 +216,8 @@ def main(argv=None) -> int:
     p.add_argument("--version", help="only this version")
     p.add_argument("--no-model", action="store_true", help="deterministic pages only; cached explanations are not even read")
     p.add_argument("--max-calls", type=int, default=20, help="most model calls in this run (default 20)")
-    p.add_argument("--dry-run", action="store_true", help="list what would be written, write nothing")
+    p.add_argument("--dry-run", action="store_true", help="list what would be written: writes nothing and never calls the model")
+    p.add_argument("--preview", action="store_true", help="like --dry-run, but the model may be called (answers are cached, no page written)")
     p.set_defaults(fn=cmd_pages)
     b = sub.add_parser("build", help="build HTML from the existing pages (no model calls)")
     b.add_argument("project", nargs="?", default=".")
@@ -223,7 +230,8 @@ def main(argv=None) -> int:
     u.add_argument("--version", help="only this version")
     u.add_argument("--no-model", action="store_true", help="deterministic text only, zero model calls")
     u.add_argument("--max-calls", type=int, default=20)
-    u.add_argument("--dry-run", action="store_true", help="report what would change, write nothing")
+    u.add_argument("--dry-run", action="store_true", help="report what would change: writes nothing and never calls the model")
+    u.add_argument("--preview", action="store_true", help="like --dry-run, but the model may be called (answers are cached, no page or HTML written)")
     u.set_defaults(fn=cmd_update)
     v = sub.add_parser("serve", help="show the guide on http://127.0.0.1 with a working Check and update button")
     v.add_argument("project", nargs="?", default=".")
@@ -231,7 +239,11 @@ def main(argv=None) -> int:
     v.add_argument("--model", action="store_true", help="let the button call the model (default: no model)")
     v.set_defaults(fn=cmd_serve)
     a = ap.parse_args(argv)
-    return a.fn(a)
+    try:
+        return a.fn(a)
+    except ValueError as e:                     # bad guide config (output folder, version name, depth): say so, no traceback
+        print(e, file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

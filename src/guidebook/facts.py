@@ -8,10 +8,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .hashing import normalize, sources_hash, text_hash
-from .scrub import scrub
+from .scrub import key_start, key_strings, remove_strings, scrub
 
 STATUS_WORDS = ("PASSED", "DOUBTFUL", "FAILED", "UNKNOWN", "UNTESTED")
-EXTRACTOR_VERSION = "4"     # bump when extract() changes what it produces: cached facts are then rebuilt
+EXTRACTOR_VERSION = "8"     # bump when extract() changes what it produces: cached facts are then rebuilt
 KINDS = ("purpose", "step", "result", "decision", "term", "risk", "howto")
 # PROJECT_STATUS.md sections that get their own guide page (heading, case-insensitive -> section key)
 HOWTO_SECTIONS = {"how to run": "how-to-run", "setup": "setup", "data": "data", "troubleshooting": "troubleshooting"}
@@ -31,8 +31,15 @@ class Fact:
     state: str = ""             # howto facts: CONFIRMED, GUESSED or UNKNOWN
 
 
+def _clean(text, keys):
+    """scrub(), then take out the key lines found in the whole file: a fact can hold them without the BEGIN line."""
+    clean, fired = scrub(text)
+    removed = remove_strings(clean, keys)
+    return removed, sorted(set(fired) | {"private-key"}) if removed != clean else fired
+
+
 def _make(kind, text, src, status="", confirmed=True):
-    clean, fired = scrub(" ".join(text.split()))
+    clean, fired = _clean(" ".join(text.split()), key_strings(src.text))
     fid = hashlib.sha1(f"{kind}|{src.path}|{clean}".encode("utf-8")).hexdigest()[:12]
     return Fact(fid, kind, clean, [src.path], sources_hash({src.path: src.hash}), status, confirmed, fired)
 
@@ -61,7 +68,7 @@ def howto_state(body):
 
 def _make_howto(section, body, src):
     """One fact per section. Its hash covers only the section text, so editing one section makes only its page stale."""
-    clean, fired = scrub(normalize(body))
+    clean, fired = _clean(normalize(body), key_strings(src.text))
     fid = hashlib.sha1(f"howto|{src.path}|{section}|{clean}".encode("utf-8")).hexdigest()[:12]
     return Fact(fid, "howto", clean, [src.path], sources_hash({src.path: text_hash(clean)}), "", True, fired, section, howto_state(clean))
 
@@ -71,7 +78,11 @@ def _first_paragraph(lines):
     for ln in lines:
         if ln.strip() and not ln.lstrip().startswith(("|", "```", "<!--", "---")):
             para.append(ln.strip())
-        elif para:
+            continue
+        ended = bool(para)
+        if key_start(ln):      # a dropped line with a key's BEGIN marker leaves the marker, so scrub() cuts from it
+            para.append(key_start(ln))
+        if ended:
             break
     return " ".join(para)
 

@@ -164,8 +164,11 @@ class UpdateReport:
     dry_run: bool = False
 
 
-def update(project, version=None, dry_run=False, no_model=False, max_calls=20, runner=None) -> UpdateReport:
-    """Re-extract facts for changed sources, rewrite only affected pages, rebuild the HTML. Edited pages become .proposed.md."""
+def update(project, version=None, dry_run=False, no_model=False, max_calls=20, runner=None, preview=False) -> UpdateReport:
+    """Re-extract facts for changed sources, rewrite only affected pages, rebuild the HTML. Edited pages become .proposed.md.
+
+    dry_run: a plan. Read-only: no model call, no file written (cached explanations are read, nothing else).
+    preview: like dry_run, but the model may be called; its answers are saved in .guidebook/cache. No page or HTML is written."""
     root = Path(project).resolve()
     cfg = load_config(root)
     versions = [v for v in cfg.versions if not version or v.name == version]
@@ -174,19 +177,21 @@ def update(project, version=None, dry_run=False, no_model=False, max_calls=20, r
     sources = collect(root)
     store = FactStore(root / ".guidebook" / "facts.json")
     store.update(sources, cfg.status_map)
+    dry_run = dry_run or preview
     rep = UpdateReport(dry_run=dry_run)
     cls, expected = _classify(root, cfg, store, sources, versions)
     rep.changed_sources = cls.changed_sources
     todo = {}                                   # version -> {rel}
     for p in cls.stale:
         todo.setdefault(p.version, set()).add(p.rel)
-    ex = Explainer(root / ".guidebook" / "cache", None if no_model else (runner or ClaudeRunner()), max_calls=max_calls)
+    plan_only = dry_run and not preview             # a plan never calls the model
+    ex = Explainer(root / ".guidebook" / "cache", None if no_model or plan_only else (runner or ClaudeRunner()), max_calls=max_calls)
     src_root = root / "docs" / "guide-src"
     for spec in versions:
         rels = todo.get(spec.name)
         if not rels:
             continue
-        pages = Builder(store, sources, spec, cfg.brand).build(None if no_model else ex, only=rels)
+        pages = Builder(store, sources, spec, cfg.brand).build(None if no_model else ex, only=rels)   # plan: ex has no runner, so cache reads only
         wr = write_pages(src_root, spec.name, [(r, t) for r, t in pages if r in rels], dry_run)
         rep.written += wr.created + wr.updated
         rep.proposed += wr.proposed

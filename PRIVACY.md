@@ -3,25 +3,25 @@ title: guidebook privacy policy
 summary: What guidebook reads, writes and sends, how long data is kept, and how to contact us.
 keywords: [guidebook, privacy, data, policy]
 status: confirmed
-updated: 2026-11-13
+updated: 2026-12-08
 ---
 
 # guidebook privacy
 
-This page says what guidebook does with your data. It applies to guidebook version 0.2.0 and later releases of that line, until a newer version of this file replaces it. Date: 2026-11-13.
+This page says what guidebook does with your data. It applies to guidebook version 0.3.0 and later releases, until a newer version of this file replaces it. Date: 2026-12-08.
 
 ## What it reads
-The files in the project folder you point it at. It skips secrets, `.env` files, keys and git-ignored files. Before anything is stored or written, it scrubs the emails, tokens and absolute paths it recognises.
+The files in the project folder you point it at. It skips git-ignored files (outside a git repository, or when git cannot list the files, it reads `.gitignore` itself and misses some patterns, such as `notes/private/`). It also skips files named `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `secrets.*`, `secret.*`, `credentials.*` or `client_secret*`, and folders named `secrets`, `credentials`, `.env` or `.env.*`. It knows them by name, not by content. It scrubs the emails, tokens and absolute paths it recognises in file contents and model answers; file names, folder names, your guide settings and your own edits to pages are not scrubbed.
 
 ## What it writes and where
-Only three places in your project: `.guidebook/` (including a cache of model answers in `.guidebook/cache`), `docs/guide-src/` and the built `docs/guide/`. It does not edit your existing files.
+Only three places in your project: `.guidebook/` (including a cache of model answers in `.guidebook/cache`), `docs/guide-src/` and the built guide (`docs/guide/` unless you set another output folder inside the project). It is not meant to edit your own files. A link there that points to another place inside the project is followed, and what it points to can be overwritten.
 
 ## What it sends and to whom
 With `--no-model`, nothing is sent anywhere.
 
-With Claude Code present, `guidebook explain` and the model steps of `pages` and `update` send text taken from your project, after the scrubbing above, to Claude through `claude -p`. That is your own Claude Code, so the text goes where Claude Code sends your prompts.
+With Claude Code present, the model steps of `pages` and `update` send text taken from your project, after the scrubbing above, to Claude through `claude -p`. That is your own Claude Code, so the text goes where Claude Code sends your prompts.
 
-`guidebook serve` starts without the model, so its Check and update button sends nothing anywhere. If you start it with `--model`, the button, like `init --model`, sends scrubbed project text to Claude through `claude -p` for each changed page, up to 20 calls per press, and nothing else leaves your computer.
+`guidebook serve` starts without the model, so its Check and update button sends nothing anywhere. If you start it with `--model`, the button, like `init --model`, sends project text, scrubbed as above, with the names of its source files and your reader and tone settings, to Claude through `claude -p` for changed pages that get an "In plain words" section, up to 20 calls per press, and nothing else leaves your computer.
 
 The `serve` command shows the guide on `http://127.0.0.1:8765`, which only your own computer can reach. guidebook has no other connection to a website or service.
 

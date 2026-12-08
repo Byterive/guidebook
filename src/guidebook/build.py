@@ -13,6 +13,7 @@ from pathlib import Path
 
 from .facts import STATUS_WORDS
 from .frontmatter import HOME, is_page_file, parse
+from .sanitize import sanitize
 
 THEME = Path(__file__).resolve().parent / "theme"
 MANIFEST_CONTRACT = 1
@@ -45,10 +46,8 @@ class BuildReport:
 
 
 def fill(template, **values):
-    out = template
-    for k, v in values.items():
-        out = out.replace("{{" + k + "}}", v)
-    return out
+    """One pass over the template, so a {{name}} inside an inserted value stays as text."""
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: values.get(m.group(1), m.group(0)), template)
 
 
 def esc(s):
@@ -59,11 +58,20 @@ def section_title(folder):
     return re.sub(r"^\d+-", "", folder).replace("-", " ").capitalize()
 
 
+UNSAFE_NAME = re.compile(r'["<>:]')     # page names go into links as they are; Windows cannot create these, Linux and macOS can
+
+
+def check_page_name(rel: str):
+    if UNSAFE_NAME.search(rel):
+        raise ValueError(f"not built: rename the page {rel!r}; a page or folder name must not hold \" < > or :")
+
+
 def load_pages(src: Path):
     pages = []
     for p in sorted(src.rglob("*.md")):
         if not is_page_file(p):
             continue
+        check_page_name(p.relative_to(src).as_posix())
         meta, body = parse(p.read_text(encoding="utf-8"))
         pages.append(SitePage(p.relative_to(src).as_posix(), meta, body))
     return sorted(pages, key=lambda q: q.rel)
@@ -177,8 +185,8 @@ class Site:
             prev_, next_ = (ordered[i - 1] if i else None), (ordered[i + 1] if i + 1 < len(ordered) else None)
             pager = fill(self.t["pager"], prev=f'<a href="{prefix}{prev_.html_rel}">&larr; {esc(prev_.title)}</a>' if prev_ else "",
                          next=f'<a href="{prefix}{next_.html_rel}">{esc(next_.title)} &rarr;</a>' if next_ else "")
-            body = badges(fix_links(md.convert(p.body), p.rel, self.by_rel))
-            toc = md.toc if body.count("<h2") >= 3 else ""
+            body = badges(fix_links(sanitize(md.convert(p.body)), p.rel, self.by_rel))
+            toc = sanitize(md.toc) if body.count("<h2") >= 3 else ""
             target = out / p.html_rel
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(self.page(p.title, f"<h1>{esc(p.title)}</h1>" + body, p.rel, prefix, crumb, pager, toc, self.other_versions(p.rel, prefix)), encoding="utf-8", newline="\n")
@@ -189,7 +197,7 @@ class Site:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(self.page(title, body, top + "/index.md", "../", f'<a href="../index.html">Home</a> / {esc(title)}'), encoding="utf-8", newline="\n")
         home = self.by_rel.get(HOME)
-        intro = badges(fix_links(markdown.Markdown(extensions=["tables", "fenced_code", "sane_lists"]).convert(home.body), HOME, self.by_rel)) if home else ""
+        intro = badges(fix_links(sanitize(markdown.Markdown(extensions=["tables", "fenced_code", "sane_lists"]).convert(home.body)), HOME, self.by_rel)) if home else ""
         heading = f"<h1>{esc(home.title if home else self.brand)}</h1>"
         sections = "<h2>Browse by section</h2>" + "".join(f'<h3><a href="{top}/index.html">{esc(section_title(top))}</a></h3>{self.cards(sorted(pl, key=lambda q: q.rel)[:6], "")}' for top, pl in sorted(self.sections.items())) if self.sections else ""
         other = self.other_versions(HOME, "")
@@ -216,6 +224,23 @@ def build_landing(out: Path, manifest, templates, entries):
     (out / "index.html").write_text(page, encoding="utf-8", newline="\n")
 
 
+# How each file build_guide writes begins or what it holds, in this and every earlier release.
+OWN_STARTS = {"style.css": "/* Stylesheet of the documentation site", "search.js": "const ENTRIES = ", "live.js": "/* Banner behaviour."}
+
+
+def _own(path: Path) -> bool:
+    """True when an existing file in the output folder is one guidebook wrote, so a build may replace it."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return False
+    if path.name in OWN_STARTS:
+        return text.lstrip().startswith(OWN_STARTS[path.name])
+    if path.name == "guide.manifest.json":
+        return '"contract"' in text and '"versions"' in text
+    return 'id="gb-banner"' in text
+
+
 def build_guide(project, src_root, out_root, brand, specs, output_rel="docs/guide") -> BuildReport:
     """Build every version that has source pages. Writes <out>/guide.manifest.json and <project>/.guidebook/manifest.json."""
     project, src_root, out_root = Path(project), Path(src_root), Path(out_root)
@@ -226,6 +251,10 @@ def build_guide(project, src_root, out_root, brand, specs, output_rel="docs/guid
     rep.manifest = manifest
     if not manifest["versions"]:
         return rep
+    targets = html_paths({v["name"]: [p["rel"] for p in v["pages"]] for v in manifest["versions"]})
+    foreign = [t for t in targets if (out_root / t).is_file() and not _own(out_root / t)]
+    if foreign:
+        raise ValueError(f"not built: {output_rel} holds files guidebook did not write ({', '.join(foreign[:5])}); move them or set another output folder")
     out_root.mkdir(parents=True, exist_ok=True)
     landing_entries = []
     for spec in specs:

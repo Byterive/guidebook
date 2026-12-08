@@ -3,6 +3,8 @@
 Read order: .kickoff/guide.json (kickoff contract 1) wins for the fields it has; .guidebook/guide.json supplies the rest
 (and guidebook-only fields such as status_map). Neither file is required: the default is one "layman" version."""
 import json
+import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -54,10 +56,55 @@ def _read(path: Path) -> dict:
         return {}
 
 
+NAME_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+RESERVED_OUTPUT = (".git", ".guidebook", "docs/guide-src")
+
+
+def check_output(root: Path, output) -> str:
+    """The output folder must be a relative path that stays inside the project and is not a folder guidebook or git owns."""
+    if not isinstance(output, str) or not output.strip():
+        raise ValueError(f"output must be a folder path inside the project, got {output!r}")
+    rel = output.strip().replace("\\", "/")
+    if Path(rel).is_absolute() or re.match(r"^[A-Za-z]:", rel) or rel.startswith("/"):
+        raise ValueError(f"output {output!r} is an absolute path; it must be a folder inside the project (default docs/guide)")
+    parts = [x for x in rel.split("/") if x not in ("", ".")]
+    if ".." in parts or not parts:
+        raise ValueError(f"output {output!r} leaves the project or is the project root; it must be a folder inside it (default docs/guide)")
+    norm = "/".join(parts)
+    root = Path(root).resolve()
+    try:
+        real = (root / norm).resolve().relative_to(root).as_posix()
+    except ValueError:
+        raise ValueError(f"output {output!r} resolves outside the project (a link?); it must be a folder inside it") from None
+    for res in RESERVED_OUTPUT:                         # any spelling: Windows and macOS ignore case, Windows also a final dot
+        for path in (norm, real):
+            folded = "/".join(x.rstrip(". ").casefold() for x in path.split("/"))
+            if folded == res or folded.startswith(res + "/"):
+                raise ValueError(f"output {output!r} overlaps {res}, which guidebook or git uses; choose another folder (default docs/guide)")
+    return norm
+
+
+def check_links(root: Path, rel: str):
+    """Refuse when rel, or anything in it, is a link that leaves the project: guidebook would read or write through it."""
+    root = Path(root).resolve()
+    todo, seen = [root / rel], set()
+    while todo:
+        path = todo.pop()
+        real = Path(os.path.realpath(path))
+        if real != root and root not in real.parents:
+            raise ValueError(f"{path.relative_to(root).as_posix()} is a link that leaves the project; remove the link and run again")
+        if real in seen or not real.is_dir():
+            continue
+        seen.add(real)
+        todo.extend(path.iterdir())
+
+
 def make_version(entry) -> VersionSpec:
     """A version from a name ("layman") or a dict (name, audience, depth, scope, reader, tone, skip)."""
     d = {"name": entry} if isinstance(entry, str) else dict(entry)
     name = d["name"]
+    if not isinstance(name, str) or not NAME_OK.fullmatch(name) or name.endswith("."):
+        raise ValueError(f"version name {name!r} is not allowed: use letters, digits, '.', '_' or '-' only (it becomes a folder name)")
     audience = ALIASES.get(d.get("audience", name), d.get("audience", name))
     preset = AUDIENCES.get(audience)
     base = preset or {"reader": "", "tone": "plain and clear", "depth": "standard", "skip": set()}
@@ -80,6 +127,8 @@ def validate_status_map(m: dict) -> dict:
 
 def load_config(root) -> Config:
     root = Path(root).resolve()
+    for rel in (".guidebook", "docs/guide-src", ".kickoff/guide.json"):
+        check_links(root, rel)
     own = _read(root / ".guidebook" / "guide.json")
     kick = _read(root / ".kickoff" / "guide.json")
     merged = {**own, **{k: v for k, v in kick.items() if v not in (None, "")}}
@@ -89,7 +138,9 @@ def load_config(root) -> Config:
         raise ValueError(f"duplicate version names: {names}")
     contract = int(merged.get("contract", 1))
     warnings = [f"guide config says contract {contract}; this guidebook understands contract {SUPPORTED_CONTRACT}. Unknown fields are ignored."] if contract > SUPPORTED_CONTRACT else []
-    return Config(brand=merged.get("brand") or root.name, versions=versions, output=merged.get("output") or "docs/guide",
+    output = check_output(root, merged.get("output") or "docs/guide")
+    check_links(root, output)
+    return Config(brand=merged.get("brand") or root.name, versions=versions, output=output,
                   publish=merged.get("publish") or "local", hub=merged.get("hub") or "",
                   status_map=validate_status_map(own.get("status_map", {})), enabled=merged.get("enabled", True) is not False,
                   contract=contract, warnings=warnings)
