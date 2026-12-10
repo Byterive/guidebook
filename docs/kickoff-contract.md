@@ -11,7 +11,7 @@ updated: 2026-10-25
 Guidebook works without kickoff. Kickoff only calls guidebook if the `guidebook` command exists. The owner of this schema is guidebook; kickoff keeps a short copy and the `contract` number.
 
 ## Detect guidebook
-Run `guidebook --version`. It prints `guidebook <version> (kickoff contract <n>)`. If the command is missing, skip the guide and do not fail. Without installing, the launcher is `python <plugin folder>/bin/guidebook`.
+Run `guidebook --version`. It prints `guidebook <version> (kickoff contract <n>)`. If the command is missing, skip the guide and do not fail. Without installing, the launcher is `python <plugin folder>/scripts/guidebook`.
 
 ## `.kickoff/guide.json` (written by kickoff)
 | Field | Type | Meaning | Default |

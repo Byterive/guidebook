@@ -5,7 +5,7 @@ argument-hint: init | status | update | serve [options]
 
 Run the guidebook command the user asked for: `$ARGUMENTS` (the first word is the subcommand).
 
-Launcher: `python "${CLAUDE_PLUGIN_ROOT}/bin/guidebook" <subcommand> . <options>` (the `.` is the project folder; use another folder only if the user named one).
+Launcher: `python "${CLAUDE_PLUGIN_ROOT}/scripts/guidebook" <subcommand> . <options>` (the `.` is the project folder; use another folder only if the user named one).
 
 ## init
 1. Run `init .` with no `--yes`. It reads the project and PROPOSES versions with reasons, and writes nothing.

@@ -4,7 +4,7 @@
 
 Plain-language guides, refreshed when your project changes.
 
-Version 0.3.0 · early, working
+Version 0.3.1 · early, working
 
 ## What it does
 
@@ -41,7 +41,7 @@ The tool also runs from a clone of this repository (see below).
 There are two ways to run guidebook:
 
 - In Claude Code: `/guidebook:guide init`, `status`, `update` or `serve`, on the project you have open.
-- From a clone of this repository: `python bin/guidebook <command> <project folder>`. Without a folder it uses the current one. Use this for `pages`, `build` and `facts`, which `/guidebook:guide` does not list.
+- From a clone of this repository: `python scripts/guidebook <command> <project folder>`. Without a folder it uses the current one. Use this for `pages`, `build` and `facts`, which `/guidebook:guide` does not list.
 
 The tool itself never stops to ask a question. `docs/guide/` below is the default output folder; the `output` setting can name another folder inside the project.
 
@@ -52,7 +52,7 @@ The tool itself never stops to ask a question. `docs/guide/` below is the defaul
 - Writes: nothing without `--yes`. With it: `.guidebook/`, `docs/guide-src/` and `docs/guide/`. If `.guidebook/guide.json` already exists, it changes nothing. If `.kickoff/guide.json` lists versions, those are built, even when you pass `--versions`.
 - Asks: in Claude Code, Claude is told to ask which versions you want and whether the model may write, before anything is written.
 - Model: only with `--model`.
-- Example: `python bin/guidebook init . --versions layman,maintainer --yes`
+- Example: `python scripts/guidebook init . --versions layman,maintainer --yes`
 
 ### status: is the guide up to date?
 
@@ -84,23 +84,23 @@ The tool itself never stops to ask a question. `docs/guide/` below is the defaul
 - Flags: `--version NAME`, `--no-model`, `--max-calls N` (default 20), `--dry-run`, `--preview` (both as for `update`).
 - Writes: `docs/guide-src/`, `<page>.proposed.md` for pages you edited, and its records in `.guidebook/`. It does not build the web pages.
 - Model: yes, unless you pass `--no-model`. With `--no-model` the pages it rewrites lose their "In plain words" sections.
-- Example: `python bin/guidebook pages . --dry-run`
+- Example: `python scripts/guidebook pages . --dry-run`
 
 ### build: make the web pages
 
 - Use it: after `pages`, or after you edit a page by hand.
 - Flags: none.
 - Writes: `docs/guide/` and its records in `.guidebook/`. No model call. Exit code 1 if there are no pages to build. Nothing is built, and the exit code is 2, if the output folder holds a file of the same name that does not look like one of guidebook's, or if a page or folder name holds `"`, `<`, `>` or `:`.
-- Example: `python bin/guidebook build .`
+- Example: `python scripts/guidebook build .`
 
 ### facts: collect the facts only
 
 - Use it: to see how many files and facts guidebook finds in a project.
 - Flags: `--dry-run` reports without writing.
 - Writes: `.guidebook/facts.json`. No model call.
-- Example: `python bin/guidebook facts . --dry-run`
+- Example: `python scripts/guidebook facts . --dry-run`
 
-`python bin/guidebook --version` prints the version. A setting of `"enabled": false` in `.kickoff/guide.json` stops `init`, `status` and `update`; `pages`, `build`, `facts` and the `serve` button do not check it.
+`python scripts/guidebook --version` prints the version. A setting of `"enabled": false` in `.kickoff/guide.json` stops `init`, `status` and `update`; `pages`, `build`, `facts` and the `serve` button do not check it.
 
 Pages land in `<project>/docs/guide-src/<version>/` and the web version in `<project>/docs/guide/`. If you edit the text of a generated page (below the `---` header) and its sources change too, the new text goes to `<page>.proposed.md` and your page is left alone. If you change only header lines such as the title or summary, the next rewrite of that page replaces them. Kickoff integration: `docs/kickoff-contract.md`.
 
