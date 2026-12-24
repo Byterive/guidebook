@@ -1,2 +1,2 @@
 """guidebook: turn a project into plain-language HTML guides and keep them current."""
-__version__ = "0.3.1"
+__version__ = "0.3.2"

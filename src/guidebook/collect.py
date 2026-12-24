@@ -9,7 +9,10 @@ from .hashing import text_hash
 
 KICKOFF = ("PROJECT_BRIEF.md", "PROJECT_STATUS.md", "DECISIONS.md", "NEXT.md", "INDEX.md")
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".idea", ".vscode", ".guidebook", "docs/guide", "docs/guide-src", "dist", "build"}
-SKIP_NAMES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "*.sqlite", "*.db", "*.pyc", "secrets.*", "secret.*", "credentials.*", "client_secret*")
+SKIP_NAMES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "*.sqlite", "*.db", "*.pyc", "secrets.*", "secret.*", "credentials.*", "client_secret*",
+              ".env[-_.]*", "*.env.*", "id_ed25519*", "id_ecdsa*", "id_dsa*", "service-account*", "service_account*", "token.json", "passwords.*",
+              "secrets[-_]*", "*[-_.]secrets.*", "credentials[-_]*", "*[-_.]credentials.*")
+SKIP_FOLDERS = ("secrets", "secrets.*", ".secrets", "credentials", ".env", ".env[-_.]*", ".aws", ".ssh", ".gnupg")
 TEXT_EXT = {".md", ".txt", ".rst", ".py", ".toml", ".json", ".yaml", ".yml", ".cfg", ".ini", ".go", ".js", ".ts", ".cs", ".sh", ".ps1", ".html", ".css"}
 MAX_BYTES = 1_000_000
 
@@ -91,7 +94,7 @@ def _blocked(rel: str, extra) -> bool:
     parts = rel.split("/")
     if any("/".join(parts[:i]) in SKIP_DIRS or parts[i - 1] in SKIP_DIRS for i in range(1, len(parts))):
         return True
-    if any(part.lower() in ("secrets", "credentials", ".env") or part.lower().startswith(".env.") for part in parts[:-1]):
+    if any(fnmatch.fnmatch(part.lower(), pat) for part in parts[:-1] for pat in SKIP_FOLDERS):
         return True
     name = parts[-1]
     if any(fnmatch.fnmatch(name.lower(), pat) for pat in SKIP_NAMES):

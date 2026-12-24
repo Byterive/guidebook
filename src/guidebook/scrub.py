@@ -21,6 +21,8 @@ _KEY_HEADERS = r"(?:Proc-Type|DEK-Info|Version|Comment|Subject|Charset|Hash|Mess
 _KEY_LINE = re.compile(_MARKS + rf"(?:[A-Za-z0-9+/=]+|{_KEY_HEADERS}: .*?)?" + _LINE_END      # base64, a known header, or empty
                        + r"|[ \t>]*[A-Za-z0-9-]+: .*\r?")                                    # any header, only without list or comment marks
 _PLAIN_WORD = re.compile(r"[A-Za-z]?[a-z]*|[A-Z]+")
+_RUN = re.compile(r"[A-Za-z0-9+/=]+")
+_KEY_STARTS = ("MII", "MC4CAQ", "MHcCAQ", "MHQCAQ", "b3BlbnNzaC1rZXk")     # how the text of a PEM or OpenSSH key begins
 
 RULES = [("private-key", re.compile(rf"{begin}[\s\S]*?(?:{end}|$)"), _KEY_GONE) for begin, end in _KINDS] + [
     ("token", re.compile(r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,})\b"), "[removed: token]"),
@@ -53,19 +55,54 @@ def _key_text(line, in_key):
     return run if len(run) >= 16 or short_tail else ""
 
 
+def _mixed(run):
+    """Small letters, capitals and digits together, as in key text; a word, a hex hash or a number is not."""
+    return any(c.islower() for c in run) and any(c.isupper() for c in run) and any(c.isdigit() for c in run)
+
+
+def _dense(run):
+    """_mixed(), with as many capitals as key text has: a file path or a web address has far fewer."""
+    return _mixed(run) and 5 * sum(c.isupper() for c in run) >= len(run) and 10 * sum(c.islower() for c in run) >= len(run)
+
+
+def _spread_runs(text, longest, is_key):
+    """Key text that shares its line with other text (a table row, a log entry, quotes, bold): every run of at least
+    `longest` characters that is_key() accepts, and the short last piece within the next two
+    lines that are not empty (an empty table row may stand between)."""
+    long_runs, tails, after = [], set(), 0
+    for line in text.split("\n"):
+        if not line.strip():
+            continue
+        runs = _RUN.findall(line)
+        keys = [r for r in runs if len(r) >= longest and is_key(r)]
+        if after and not keys:
+            tails.update(r for r in runs if len(r) >= 4 and (_mixed(r) or (r.endswith("=") and r.strip("="))))
+        long_runs += keys
+        after = 2 if keys else max(0, after - 1)
+    return long_runs, tails
+
+
 @lru_cache(maxsize=8)      # asked once per fact, for the same file
 def key_strings(text: str) -> frozenset:
     """The lines of private key text in a whole file: inside a block, and, when a block has no END line, every later line
-    that looks like key text. The caller removes these from whatever it takes out of the file."""
+    that looks like key text. Without any BEGIN line, long key text counts when there are two runs of it or when it starts
+    like a key. The caller removes these from whatever it takes out of the file."""
     found = set()
+    long_runs, tails = _spread_runs(text, 60, _dense)
+    if len(long_runs) > 1 or any(r.startswith(_KEY_STARTS) for r in long_runs):
+        found.update(long_runs, tails)
     for block in _WHOLE_BLOCK.finditer(text):
         in_key = False
         for line in block[0].split("\n"):
             found.add(_key_text(line, in_key))
             in_key = in_key or bool(_key_text(line, False))
+        long_runs, tails = _spread_runs(block[0], 16, _mixed)
+        found.update(long_runs, tails)
     rest = _WHOLE_BLOCK.sub("\n", text)
     first = _BEGIN.search(rest)
     if first:
+        long_runs, tails = _spread_runs(rest[first.start():], 40, _dense)
+        found.update(long_runs, tails)
         in_block, continued, in_key = True, False, False
         for line in rest[first.start():].split("\n")[1:]:
             in_block = bool(_BEGIN.search(line)) or (in_block and (continued or bool(_KEY_LINE.fullmatch(line))))
@@ -82,9 +119,8 @@ def key_start(line: str) -> str:
 
 
 def remove_strings(text: str, strings) -> str:
-    for s in sorted(strings, key=len, reverse=True):
-        text = re.sub(rf"(?<![A-Za-z0-9+/=]){re.escape(s)}(?![A-Za-z0-9+/=])", _KEY_GONE, text)
-    return text
+    """Take out every whole run of key characters that is one of strings (one pass, however many strings there are)."""
+    return _RUN.sub(lambda m: _KEY_GONE if m[0] in strings else m[0], text) if strings else text
 
 
 def has_secret(text: str) -> bool:

@@ -3,15 +3,15 @@ title: guidebook privacy policy
 summary: What guidebook reads, writes and sends, how long data is kept, and how to contact us.
 keywords: [guidebook, privacy, data, policy]
 status: confirmed
-updated: 2026-12-08
+updated: 2026-12-24
 ---
 
 # guidebook privacy
 
-This page says what guidebook does with your data. It applies to guidebook version 0.3.0 and later releases, until a newer version of this file replaces it. Date: 2026-12-08.
+This page says what guidebook does with your data. It applies to guidebook version 0.3.2 and later releases, until a newer version of this file replaces it. Date: 2026-12-24.
 
 ## What it reads
-The files in the project folder you point it at. It skips git-ignored files (outside a git repository, or when git cannot list the files, it reads `.gitignore` itself and misses some patterns, such as `notes/private/`). It also skips files named `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `secrets.*`, `secret.*`, `credentials.*` or `client_secret*`, and folders named `secrets`, `credentials`, `.env` or `.env.*`. It knows them by name, not by content. It scrubs the emails, tokens and absolute paths it recognises in file contents and model answers; file names, folder names, your guide settings and your own edits to pages are not scrubbed.
+The files in the project folder you point it at. It skips git-ignored files (outside a git repository, or when git cannot list the files, it reads `.gitignore` itself and misses some patterns, such as `notes/private/`). It also skips files named `.env`, `*.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `secret.*`, `client_secret*`, `service-account*`, `service_account*`, `token.json`, `passwords.*`, `secrets` or `credentials` with an extension or joined to another word by `-`, `_` or `.` (such as `db_credentials.json`), and names that start with `.env.`, `.env-` or `.env_`. It skips folders named `secrets`, `secrets.*`, `.secrets`, `credentials`, `.aws`, `.ssh`, `.gnupg`, `.env`, or starting with `.env.`, `.env-` or `.env_`. It knows them by name, not by content. It scrubs the emails, tokens and absolute paths it recognises in file contents and model answers; file names, folder names, your guide settings and your own edits to pages are not scrubbed.
 
 ## What it writes and where
 Only three places in your project: `.guidebook/` (including a cache of model answers in `.guidebook/cache`), `docs/guide-src/` and the built guide (`docs/guide/` unless you set another output folder inside the project). It is not meant to edit your own files. A link there that points to another place inside the project is followed, and what it points to can be overwritten.
@@ -35,6 +35,6 @@ We do not design guidebook for people under 18, and we do not knowingly collect 
 guidebook runs inside Claude Code. Claude Code and the other tools it works with handle your data under their own terms. This page covers only guidebook.
 
 ## Contact
-Use the contact details on [byterive.com](https://byterive.com). We do not publish an email address for privacy questions yet.
+Use the contact details on [byterive.com](https://byterive.com).
 
 *Independent project by Byterive. Not affiliated with or endorsed by Anthropic.* · [byterive.com](https://byterive.com)
