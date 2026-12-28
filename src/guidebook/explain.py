@@ -4,9 +4,7 @@ Only scrubbed text is sent. Cache key = hash of the whole normalised prompt (so 
 facts all count) + source_hash + page key + model identity + PROMPT_VERSION + CACHE_SCHEMA, so only a real change causes a call. A cache hit never calls the model. --no-model skips the explainer altogether (pure deterministic pages)."""
 import hashlib
 import json
-import os
 import re
-import shlex
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,8 +39,8 @@ def defang(text):
 
 
 def claude_identity(command=None) -> str:
-    """Who answers: the command line that runs the model (GUIDEBOOK_CLAUDE or `claude`). The model name Claude Code picks inside is not visible here."""
-    cmd = command or [w.strip('"') for w in shlex.split(os.environ.get("GUIDEBOOK_CLAUDE", "claude"), posix=False)]
+    """Who answers: the command line that runs the model (`claude`, or the `command` a caller passes, such as a test stub). The model name Claude Code picks inside is not visible here."""
+    cmd = list(command) if command else ["claude"]
     return " ".join(cmd)
 
 
@@ -51,10 +49,10 @@ def normalise(prompt: str) -> str:
 
 
 class ClaudeRunner:
-    """Calls `claude -p` with the prompt on stdin. `command` overrides the program (env GUIDEBOOK_CLAUDE), e.g. a test stub."""
+    """Calls `claude -p` with the prompt on stdin. `command` replaces the program only when code passes it (a test stub); no setting or environment variable changes it."""
 
     def __init__(self, command=None, timeout=180):
-        self.command = command or [w.strip('"') for w in shlex.split(os.environ.get("GUIDEBOOK_CLAUDE", "claude"), posix=False)]   # posix=False keeps Windows backslashes
+        self.command = list(command) if command else ["claude"]
         self.timeout = timeout
         self.identity = claude_identity(self.command)
 

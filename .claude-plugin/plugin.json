@@ -1,6 +1,6 @@
 {
   "name": "guidebook",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "displayName": "Guidebook",
   "description": "Reads any project and writes plain-language HTML guides in several versions (layman, client, teammate, maintainer, quick-start), and refreshes them when the project changes.",
   "author": {
@@ -9,6 +9,9 @@
   },
   "homepage": "https://byterive.com",
   "privacyPolicyUrl": "https://github.com/Byterive/guidebook/blob/main/PRIVACY.md",
+  "supportUrl": "https://github.com/Byterive/guidebook/issues",
+  "documentationUrl": "https://github.com/Byterive/guidebook#readme",
+  "icon": "./assets/icon.png",
   "repository": "https://github.com/Byterive/guidebook",
   "license": "MIT",
   "keywords": [

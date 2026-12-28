@@ -4,7 +4,7 @@
 
 Plain-language guides, refreshed when your project changes.
 
-Version 0.3.1 · early, working
+Version 0.3.2 · early, working
 
 ## What it does
 
