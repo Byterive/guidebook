@@ -3,12 +3,12 @@ title: guidebook privacy policy
 summary: What guidebook reads, writes and sends, how long data is kept, and how to contact us.
 keywords: [guidebook, privacy, data, policy]
 status: confirmed
-updated: 2026-12-08
+updated: 2026-12-28
 ---
 
 # guidebook privacy
 
-This page says what guidebook does with your data. It applies to guidebook version 0.3.0 and later releases, until a newer version of this file replaces it. Date: 2026-12-08.
+This page says what guidebook does with your data. It applies to guidebook version 0.3.0 and later releases, until a newer version of this file replaces it. Date: 2026-12-28.
 
 ## What it reads
 The files in the project folder you point it at. It skips git-ignored files (outside a git repository, or when git cannot list the files, it reads `.gitignore` itself and misses some patterns, such as `notes/private/`). It also skips files named `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `secrets.*`, `secret.*`, `credentials.*` or `client_secret*`, and folders named `secrets`, `credentials`, `.env` or `.env.*`. It knows them by name, not by content. It scrubs the emails, tokens and absolute paths it recognises in file contents and model answers; file names, folder names, your guide settings and your own edits to pages are not scrubbed.
@@ -35,6 +35,6 @@ We do not design guidebook for people under 18, and we do not knowingly collect 
 guidebook runs inside Claude Code. Claude Code and the other tools it works with handle your data under their own terms. This page covers only guidebook.
 
 ## Contact
-Use the contact details on [byterive.com](https://byterive.com). We do not publish an email address for privacy questions yet.
+Use the contact details on [byterive.com](https://byterive.com), or open an issue at [github.com/Byterive/guidebook/issues](https://github.com/Byterive/guidebook/issues) for questions and problem reports. Don't put private data in a public issue. We do not publish an email address for privacy questions yet.
 
 *Independent project by Byterive. Not affiliated with or endorsed by Anthropic.* · [byterive.com](https://byterive.com)
