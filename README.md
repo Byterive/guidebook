@@ -4,7 +4,9 @@
 
 Plain-language guides, refreshed when your project changes.
 
-Version 0.3.1 · early, working
+Made by [Byterive](https://byterive.com).
+
+Version 0.3.2 · early, working
 
 ## What it does
 
@@ -110,11 +112,15 @@ Pages land in `<project>/docs/guide-src/<version>/` and the web version in `<pro
 
 - Python 3.10 or newer, and the `markdown` package (`pip install markdown`).
 - Claude Code is optional. Without it, guidebook writes the pages without model text (`--no-model`). With it, `init --model`, `serve --model` and the model steps of `pages` and `update` send text taken from your project (after the scrubbing described below) to Claude through `claude -p`, and the answers are cached on disk in `<project>/.guidebook/cache`. To send nothing, add `--no-model` to `pages` and `update`, and leave `--model` off `init` and `serve`.
-- It writes only `.guidebook/` and `docs/guide-src/` (plus the built guide, in `docs/guide/` by default); links inside them are followed (see "What it does"). It skips git-ignored files (outside a git repository, or when git cannot list the files, it reads `.gitignore` itself and misses some patterns, such as `notes/private/`). It also skips files named `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `secrets.*`, `secret.*`, `credentials.*` or `client_secret*`, and folders named `secrets`, `credentials`, `.env` or `.env.*`. It scrubs the emails, tokens and absolute paths it recognises in file contents and model answers; file names, folder names, your guide settings and your own edits to pages are not scrubbed. Check the output before you share a guide.
+- It writes only `.guidebook/` and `docs/guide-src/` (plus the built guide, in `docs/guide/` by default); links inside them are followed (see "What it does"). It skips git-ignored files (outside a git repository, or when git cannot list the files, it reads `.gitignore` itself and misses some patterns, such as `notes/private/`). It also skips files named `.env`, `*.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `id_dsa*`, `secret.*`, `client_secret*`, `service-account*`, `service_account*`, `token.json`, `passwords.*`, `secrets` or `credentials` with an extension or joined to another word by `-`, `_` or `.` (such as `db_credentials.json`), and names that start with `.env.`, `.env-` or `.env_`. It skips folders named `secrets`, `secrets.*`, `.secrets`, `credentials`, `.aws`, `.ssh`, `.gnupg`, `.env`, or starting with `.env.`, `.env-` or `.env_`. It scrubs the emails, tokens and absolute paths it recognises in file contents and model answers; file names, folder names, your guide settings and your own edits to pages are not scrubbed. Check the output before you share a guide.
 - Updating from 0.2.x: the explanations are written again once, as their pages are rewritten, because cached answers from the older version are not reused (up to 20 model calls per run by default).
 - A guide built with an earlier version from files that held a private key may hold that key, and `update` alone does not remove all of it. Copy any text you wrote in `docs/guide-src/` somewhere else (without the key). Then delete `docs/guide-src/`, `.guidebook/cache` and the built guide (`docs/guide/` by default; in another output folder delete only guidebook's files), keep the rest of `.guidebook/`, and run `update`.
 - Still early. Where the project does not say something, the guide says "not known".
 - Privacy: see [PRIVACY.md](PRIVACY.md).
+
+## Support
+
+Ask a question or report a problem on the [issues page](https://github.com/Byterive/guidebook/issues). Don't put private data in a public issue.
 
 ## Licence
 
