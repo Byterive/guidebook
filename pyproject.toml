@@ -5,7 +5,7 @@ description = "Turn a project into plain-language HTML guides and keep them curr
 license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = ["markdown"]
-authors = [{ name = "Junaid Iqbal" }]
+authors = [{ name = "Byterive" }]
 
 [project.urls]
 Repository = "https://github.com/Byterive/guidebook"

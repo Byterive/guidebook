@@ -11,7 +11,7 @@ from .hashing import normalize, sources_hash, text_hash
 from .scrub import key_start, key_strings, remove_strings, scrub
 
 STATUS_WORDS = ("PASSED", "DOUBTFUL", "FAILED", "UNKNOWN", "UNTESTED")
-EXTRACTOR_VERSION = "8"     # bump when extract() changes what it produces: cached facts are then rebuilt
+EXTRACTOR_VERSION = "9"     # bump when extract() changes what it produces: cached facts are then rebuilt
 KINDS = ("purpose", "step", "result", "decision", "term", "risk", "howto")
 # PROJECT_STATUS.md sections that get their own guide page (heading, case-insensitive -> section key)
 HOWTO_SECTIONS = {"how to run": "how-to-run", "setup": "setup", "data": "data", "troubleshooting": "troubleshooting"}
@@ -153,7 +153,7 @@ def extract(src, status_map=None) -> list:
         for row in _table_rows(lines):
             cell, word = _status_cell(row, status_map)
             if word and name == "PROJECT_STATUS.md":
-                rest = [c for c in row if c and c != cell]
+                rest = [c for c in row if c and c != cell] or ["not known"]      # a row may hold nothing but its status
                 if cell != word and cell.upper() != word:
                     rest.insert(1, cell)
                 out.append(_make("result", f"{rest[0]}: {word}" + (f" ({'; '.join(rest[1:])})" if len(rest) > 1 else ""), src, word, confirmed))
