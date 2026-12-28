@@ -6,6 +6,8 @@ Plain-language guides, refreshed when your project changes.
 
 Made by [Byterive](https://byterive.com).
 
+NetSuite and integration studio. We connect business systems and share our tools.
+
 Version 0.3.2 · early, working
 
 ## What it does
@@ -125,5 +127,7 @@ Ask a question or report a problem on the [issues page](https://github.com/Byter
 ## Licence
 
 License: MIT. Copyright (c) 2026 Junaid Iqbal (Byterive).
+
+NetSuite is a trademark of its owner; this project is not affiliated with it.
 
 *Independent project by Byterive. Not affiliated with or endorsed by Anthropic.* · [byterive.com](https://byterive.com)

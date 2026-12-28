@@ -1,3 +1,11 @@
+---
+title: guidebook changelog
+summary: What changed in each public version of guidebook.
+keywords: [guidebook, changelog, versions]
+status: confirmed
+updated: 2026-12-29
+---
+
 # Changelog
 
 ## 0.3.2 (2026-12-29)
