@@ -10,8 +10,8 @@ updated: 2026-12-29
 
 ## 0.3.3 (2026-12-29)
 
-- More private key text is removed from guides: a key split into short pieces after a BEGIN line, three or more pieces of 24 characters or longer without one, and a single piece of 60 characters or longer.
-- Some shapes can still get through: pieces shorter than 24 characters without a BEGIN line, a lone piece shorter than 60 characters, and the last few characters of a split key. Check a guide before you share it.
+- More private key text is removed from guides: most keys split into three or more pieces of 12 characters or longer after a BEGIN line, three or more pieces of 24 characters or longer without one, and a single piece of 60 characters or longer.
+- Some shapes can still get through, such as pieces shorter than 12 characters, pieces shorter than 24 characters without a BEGIN line, one or two pieces shorter than 60 characters, keys in base64url or hex form, and the last piece of a split key. Check a guide before you share it.
 - More secret file names are skipped, such as `my_secrets_prod.json`, `api_keys.json` and `password.txt`. The README lists them all.
 
 ## 0.3.2 (2026-12-29)
