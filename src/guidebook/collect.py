@@ -12,6 +12,12 @@ SKIP_DIRS = {".git", "node_modules", "__pycache__", ".venv", "venv", ".idea", ".
 SKIP_NAMES = (".env", ".env.*", "*.pem", "*.key", "*.p12", "*.pfx", "id_rsa*", "*.sqlite", "*.db", "*.pyc", "secrets.*", "secret.*", "credentials.*", "client_secret*",
               ".env[-_.]*", "*.env.*", "id_ed25519*", "id_ecdsa*", "id_dsa*", "service-account*", "service_account*", "token.json", "passwords.*",
               "secrets[-_]*", "*[-_.]secrets.*", "credentials[-_]*", "*[-_.]credentials.*")
+# Also skipped, except in Markdown: a page such as managing-credentials-safely.md is documentation
+SKIP_NAMES_NOT_MD = ("*[-_.]secrets[-_.]*", "*[-_.]credentials[-_.]*",
+                     "password.*", "password[-_]*", "*[-_.]password.*", "passwords[-_]*", "*[-_.]passwords.*",
+                     "*api[-_]key.*", "*api[-_]keys.*", "apikey.*", "apikeys.*", "*[-_.]apikey.*", "*[-_.]apikeys.*",
+                     "*private[-_]key.*", "*private[-_]keys.*", "privatekey.*", "*[-_.]privatekey.*",
+                     "token.*", "*[-_.]token.*", "*auth[-_]tokens.*", "*access[-_]tokens.*", "*refresh[-_]tokens.*", "*api[-_]tokens.*")
 SKIP_FOLDERS = ("secrets", "secrets.*", ".secrets", "credentials", ".env", ".env[-_.]*", ".aws", ".ssh", ".gnupg")
 TEXT_EXT = {".md", ".txt", ".rst", ".py", ".toml", ".json", ".yaml", ".yml", ".cfg", ".ini", ".go", ".js", ".ts", ".cs", ".sh", ".ps1", ".html", ".css"}
 MAX_BYTES = 1_000_000
@@ -97,7 +103,8 @@ def _blocked(rel: str, extra) -> bool:
     if any(fnmatch.fnmatch(part.lower(), pat) for part in parts[:-1] for pat in SKIP_FOLDERS):
         return True
     name = parts[-1]
-    if any(fnmatch.fnmatch(name.lower(), pat) for pat in SKIP_NAMES):
+    names = SKIP_NAMES if name.lower().endswith(".md") else SKIP_NAMES + SKIP_NAMES_NOT_MD
+    if any(fnmatch.fnmatch(name.lower(), pat) for pat in names):
         return True
     return any(fnmatch.fnmatch(rel, pat) or fnmatch.fnmatch(name, pat) or rel.startswith(pat.rstrip("/") + "/") for pat in extra)
 

@@ -11,7 +11,7 @@ from .hashing import normalize, sources_hash, text_hash
 from .scrub import key_start, key_strings, remove_strings, scrub
 
 STATUS_WORDS = ("PASSED", "DOUBTFUL", "FAILED", "UNKNOWN", "UNTESTED")
-EXTRACTOR_VERSION = "9"     # bump when extract() changes what it produces: cached facts are then rebuilt
+EXTRACTOR_VERSION = "10"    # bump when extract() changes what it produces: cached facts are then rebuilt
 KINDS = ("purpose", "step", "result", "decision", "term", "risk", "howto")
 # PROJECT_STATUS.md sections that get their own guide page (heading, case-insensitive -> section key)
 HOWTO_SECTIONS = {"how to run": "how-to-run", "setup": "setup", "data": "data", "troubleshooting": "troubleshooting"}

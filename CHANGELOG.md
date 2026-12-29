@@ -8,9 +8,15 @@ updated: 2026-12-29
 
 # Changelog
 
+## 0.3.3 (2026-12-29)
+
+- More private key text is removed from guides: a key split into short pieces after a BEGIN line, three or more pieces of 24 characters or longer without one, and a single piece of 60 characters or longer.
+- Some shapes can still get through: pieces shorter than 24 characters without a BEGIN line, a lone piece shorter than 60 characters, and the last few characters of a split key. Check a guide before you share it.
+- More secret file names are skipped, such as `my_secrets_prod.json`, `api_keys.json` and `password.txt`. The README lists them all.
+
 ## 0.3.2 (2026-12-29)
 
-- Private key text spread over table rows, entries and list items is removed from guides.
+- Much more private key text spread over table rows, entries and list items is removed from guides; some shapes can still get through.
 - A status row without a name no longer stops the run.
 - More secret file names are skipped.
 - Model calls always run `claude -p`; the `GUIDEBOOK_CLAUDE` environment variable is gone.

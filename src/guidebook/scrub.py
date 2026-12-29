@@ -22,6 +22,7 @@ _KEY_LINE = re.compile(_MARKS + rf"(?:[A-Za-z0-9+/=]+|{_KEY_HEADERS}: .*?)?" + _
                        + r"|[ \t>]*[A-Za-z0-9-]+: .*\r?")                                    # any header, only without list or comment marks
 _PLAIN_WORD = re.compile(r"[A-Za-z]?[a-z]*|[A-Z]+")
 _RUN = re.compile(r"[A-Za-z0-9+/=]+")
+_ADDRESS = re.compile(r"(?:https?://|\b[\w-]{1,63}(?:\.[\w-]{1,63}){1,8}/)[^\s|`'\"<>)]+")       # its long ids look like key text
 _KEY_STARTS = ("MII", "MC4CAQ", "MHcCAQ", "MHQCAQ", "b3BlbnNzaC1rZXk")     # how the text of a PEM or OpenSSH key begins
 
 RULES = [("private-key", re.compile(rf"{begin}[\s\S]*?(?:{end}|$)"), _KEY_GONE) for begin, end in _KINDS] + [
@@ -82,11 +83,56 @@ def _spread_runs(text, longest, is_key):
     return long_runs, tails
 
 
+def _short_pieces(lines):
+    """A key cut into short pieces, in the lines after a BEGIN line: three or more dense runs, on at least half of the lines.
+    Then every run on those lines that is not a word counts. Text that only mentions a marker does not get that far."""
+    lines = [_RUN.findall(line) for line in lines if line.strip()]
+    keys = [any(len(r) >= 12 and _dense(r) for r in runs) for runs in lines]
+    if sum(keys) < 3 or 2 * sum(keys) < len(lines):
+        return set()
+    return {r for runs in lines for r in runs if (len(r) >= 8 and not _PLAIN_WORD.fullmatch(r))
+            or (len(r) >= 4 and (_mixed(r) or (r.endswith("=") and r.strip("="))))}
+
+
+def _after_begin(text):
+    """For each BEGIN line without an END line: the lines after it, up to the next BEGIN or six lines in a row without key text."""
+    lines, misses = None, 0
+    for line in text.split("\n"):
+        if _BEGIN.search(line):
+            if lines:
+                yield lines
+            lines, misses = [], 0
+        elif lines is not None and line.strip():
+            misses = 0 if any(len(r) >= 12 and _mixed(r) for r in _RUN.findall(line)) else misses + 1
+            lines.append(line)
+            if misses == 6:
+                yield lines[:-6]
+                lines = None
+    if lines:
+        yield lines
+
+
+def _split_key(text):
+    """Key text without a BEGIN line: one dense run of 60 characters, or three of 24. Pieces of the same length as three
+    others count when they have small letters and capitals: by chance some pieces hold no digit. Web addresses do not count."""
+    text = _ADDRESS.sub(" ", text)
+    found = set()
+    long_runs, tails = _spread_runs(text, 60, _dense)
+    if long_runs:
+        found.update(long_runs, tails)
+    long_runs, tails = _spread_runs(text, 24, _dense)
+    if len(long_runs) >= 3:
+        found.update(long_runs, tails)
+        lengths = [len(r) for r in long_runs]
+        same = {n for n in set(lengths) if lengths.count(n) >= 3}
+        found.update(r for r in _RUN.findall(text) if len(r) in same and re.search("[a-z]", r) and re.search("[A-Z]", r))
+    return found
+
+
 @lru_cache(maxsize=8)      # asked once per fact, for the same file
 def key_strings(text: str) -> frozenset:
     """The lines of private key text in a whole file: inside a block, and, when a block has no END line, every later line
-    that looks like key text. Without any BEGIN line, long key text counts when there are two runs of it or when it starts
-    like a key. The caller removes these from whatever it takes out of the file."""
+    that looks like key text. Without any BEGIN line, long key text counts by its shape (_split_key). The caller removes these from whatever it takes out of the file."""
     found = set()
     long_runs, tails = _spread_runs(text, 60, _dense)
     if len(long_runs) > 1 or any(r.startswith(_KEY_STARTS) for r in long_runs):
@@ -97,7 +143,7 @@ def key_strings(text: str) -> frozenset:
             found.add(_key_text(line, in_key))
             in_key = in_key or bool(_key_text(line, False))
         long_runs, tails = _spread_runs(block[0], 16, _mixed)
-        found.update(long_runs, tails)
+        found.update(long_runs, tails, _short_pieces(block[0].split("\n")[1:-1]))
     rest = _WHOLE_BLOCK.sub("\n", text)
     first = _BEGIN.search(rest)
     if first:
@@ -109,6 +155,9 @@ def key_strings(text: str) -> frozenset:
             continued = in_block and line.rstrip("\r").endswith("\\")      # a header that goes on in the next line
             found.add(_key_text(line, in_block and in_key))
             in_key = in_block and (in_key or bool(_key_text(line, False)))
+        for lines in _after_begin(rest):
+            found.update(_short_pieces(lines))
+    found |= _split_key(text)
     return frozenset(found - {""})
 
 
